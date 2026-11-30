@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "primera-app-movil",
+    "slug": "primera-app-movil",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.primeraappmovil.gestionproyectos",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-status-bar",
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Permite que Gestion de proyectos use el movimiento del dispositivo para registrar actividad en los reportes."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permite que Gestion de proyectos agregue la ubicacion del proyecto al reporte."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#4A90E2"
+        }
+      ],
+      "expo-splash-screen",
+      "expo-sqlite"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "3530632f-f00a-4d22-87b7-5b8ce71d661b"
+      }
+    },
+    "owner": "dark_king2005"
+  }
+}
