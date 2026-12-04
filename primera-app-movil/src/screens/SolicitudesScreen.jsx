@@ -338,6 +338,20 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
 
                 <View style={styles.separador} />
                 <View style={styles.tarjetaConsultaApi}>
+                    <Text style={styles.tituloLista}>Publicaciones de una API pública</Text>
+                    <Text style={styles.descripcionSolicitud}>
+                        Ejemplo de consulta externa con estados de carga, actualización y manejo de errores.
+                    </Text>
+                    <Pressable
+                        accessibilityRole="button"
+                        style={styles.botonAbrirApi}
+                        onPress={() => cambiarPantalla('publicacionesApi')}
+                    >
+                        <Text style={styles.textoBotonAbrirApi}>Ver publicaciones</Text>
+                    </Pressable>
+                </View>
+
+                <View style={[styles.tarjetaConsultaApi, styles.tarjetaServidor]}>
                     <Text style={styles.tituloLista}>Solicitudes del servidor</Text>
                     <Text style={styles.descripcionSolicitud}>Consulta los registros servidos por la API de Laravel.</Text>
                     <Pressable
@@ -479,6 +493,9 @@ const styles = StyleSheet.create({
         borderColor: '#DCE7DF',
         borderWidth: 1,
         padding: 15,
+    },
+    tarjetaServidor: {
+        marginTop: 10,
     },
     botonAbrirApi: {
         alignItems: 'center',

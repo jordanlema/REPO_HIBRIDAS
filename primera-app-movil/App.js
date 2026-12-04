@@ -7,6 +7,7 @@ import InicioScreen from './src/screens/InicioScreen';
 import PerfilScreen from './src/screens/PerfilScreen';
 import SolicitudesScreen from './src/screens/SolicitudesScreen';
 import SolicitudesAPIScreen from './src/screens/SolicitudesAPI';
+import PublicacionesAPIScreen from './src/screens/PublicacionesAPI';
 import NotificacionesPushScreen from './src/screens/NotificacionesPushScreen';
 import { SolicitudesProvider } from './src/context/SolicitudesContext';
 
@@ -31,6 +32,7 @@ export default function App() {
     inicio: <InicioScreen cambiarPantalla={setPantallaActiva} />,
     solicitudes: <SolicitudesScreen cambiarPantalla={setPantallaActiva} />,
     solicitudesApi: <SolicitudesAPIScreen cambiarPantalla={setPantallaActiva} />,
+    publicacionesApi: <PublicacionesAPIScreen cambiarPantalla={setPantallaActiva} />,
     perfil: <PerfilScreen cambiarPantalla={setPantallaActiva} />,
     notificaciones: <NotificacionesPushScreen cambiarPantalla={setPantallaActiva} />,
   };
