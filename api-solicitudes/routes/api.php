@@ -1,6 +1,12 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
+
+// Autenticacion con tokens Bearer (Sanctum) para la practica de app movil.
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+Route::get('/recurso-protegido', [AuthController::class, 'recursoProtegido'])->middleware('auth:sanctum');
 
 // Solicitudes de ejemplo para la practica de consumo de API desde Expo.
 Route::get('/solicitudes', function () {

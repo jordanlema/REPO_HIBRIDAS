@@ -7,18 +7,15 @@ import {
     Text,
     View,
 } from 'react-native';
-import Constants from 'expo-constants';
+import { obtenerUrlBaseApi } from '../config/api';
 
 import MenuInferior from '../components/Menuinferior';
 
 const TIEMPO_LIMITE_API_MS = 8000;
 
 function obtenerUrlApiSolicitudes() {
-    const urlConfigurada = process.env.EXPO_PUBLIC_API_BASE_URL;
-    if (urlConfigurada) return `${urlConfigurada.replace(/\/$/, '')}/solicitudes`;
-
-    const hostExpo = Constants.expoConfig?.hostUri?.split(':')[0];
-    return hostExpo ? `http://${hostExpo}:8000/api/solicitudes` : null;
+    const base = obtenerUrlBaseApi();
+    return base ? `${base}/solicitudes` : null;
 }
 
 export default function SolicitudesAPI({ cambiarPantalla }) {

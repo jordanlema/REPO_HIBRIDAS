@@ -21,5 +21,14 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        User::updateOrCreate(
+            ['email' => 'arquitecto@proyectos.com'],
+            [
+                'name' => 'Carlos Mendoza',
+                'password' => '12345678',
+                'email_verified_at' => now(),
+            ]
+        );
     }
 }
