@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, FlatList } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as SQLite from 'expo-sqlite';
@@ -8,6 +8,39 @@ import MenuInferior from '../components/Menuinferior';
 import SensorMovimiento from '../components/SensorMovimiento';
 import Titulo from '../components/Titulo';
 import { useSolicitudes } from '../context/SolicitudesContext';
+
+function ItemSolicitud({ solicitud, onEditar, onEliminar, onResolver }) {
+    return (
+        <View style={styles.tarjetaSolicitud}>
+            <View style={styles.encabezadoTarjeta}>
+                <Text style={styles.asuntoSolicitud}>{solicitud.asunto}</Text>
+                <View style={[styles.badgeSincronizado, solicitud.pendiente ? styles.badgePendiente : styles.badgeResuelta]}>
+                    <Text style={[styles.textoBadge, solicitud.pendiente ? styles.textoPendiente : styles.textoResuelta]}>{solicitud.pendiente ? 'Por resolver' : 'Resuelta'}</Text>
+                </View>
+            </View>
+            <Text style={styles.descripcionSolicitud}>{solicitud.descripcion}</Text>
+            <View style={styles.filaBotonesTarjeta}>
+                {solicitud.pendiente && <Pressable style={[styles.botonTarjeta, styles.botonResolver]} onPress={() => onResolver(solicitud)}><Text style={styles.textoBotonTarjeta}>Resolver</Text></Pressable>}
+                <Pressable style={styles.botonTarjeta} onPress={() => onEditar(solicitud)}><Text style={styles.textoBotonTarjeta}>Editar</Text></Pressable>
+                <Pressable style={[styles.botonTarjeta, styles.botonEliminar]} onPress={() => onEliminar(solicitud.id)}><Text style={styles.textoBotonTarjeta}>Eliminar</Text></Pressable>
+            </View>
+        </View>
+    );
+}
+
+const MemoItemSolicitud = React.memo(ItemSolicitud);
+
+function MemoResumenSolicitudes() {
+    const { solicitudes } = useSolicitudes();
+    const pendientes = solicitudes.filter((solicitud) => solicitud.pendiente).length;
+    return (
+        <View style={styles.resumen}>
+            <View><Text style={styles.resumenLabel}>TOTAL REGISTRADAS</Text><Text style={styles.resumenTotal}>{solicitudes.length}</Text></View>
+            <View style={styles.resumenDivider} />
+            <View><Text style={styles.resumenLabel}>POR RESOLVER</Text><Text style={styles.resumenPendientes}>{pendientes}</Text></View>
+        </View>
+    );
+}
 
 export default function SolicitudesScreen({ cambiarPantalla }) {
     const { solicitudes, cargarSolicitudes: actualizarContexto, agregarSolicitud, resolverSolicitud } = useSolicitudes();
@@ -52,7 +85,7 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
         }
     };
 
-    const cargarSolicitudes = async (database = db) => {
+    const cargarSolicitudes = useCallback(async (database = db) => {
         try {
             const rows = await database.getAllAsync('SELECT * FROM solicitudes ORDER BY id DESC');
             actualizarContexto(rows.map((row) => ({ ...row, pendiente: row.estado !== 'resuelta' })));
@@ -62,9 +95,9 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
         } catch (error) {
             console.error('Error al cargar solicitudes:', error);
         }
-    };
+    }, [db, actualizarContexto]);
 
-    const resolver = async (solicitud) => {
+    const resolver = useCallback(async (solicitud) => {
         try {
             await db.runAsync("UPDATE solicitudes SET estado = 'resuelta' WHERE id = ?", solicitud.id);
             resolverSolicitud(solicitud.id);
@@ -72,9 +105,9 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
             console.error('Error al resolver solicitud:', error);
             Alert.alert('Error', 'No se pudo actualizar el estado de la solicitud.');
         }
-    };
+    }, [db, resolverSolicitud]);
 
-    const guardarSolicitud = async () => {
+    const guardarSolicitud = useCallback(async () => {
         if (!asunto.trim() || !descripcion.trim()) {
             Alert.alert('Datos incompletos', 'Ingrese el asunto y la descripcion del proyecto.');
             return;
@@ -111,17 +144,17 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
             console.error('Error al guardar solicitud:', error);
             Alert.alert('Error', 'No se pudo guardar la solicitud.');
         }
-    };
+    }, [db, agregarSolicitud, cargarSolicitudes, asunto, descripcion, editandoId]);
 
-    const editarSolicitud = (solicitud) => {
+    const editarSolicitud = useCallback((solicitud) => {
         setAsunto(solicitud.asunto);
         setDescripcion(solicitud.descripcion);
         setEditandoId(solicitud.id);
         setImage(null);
         setUbicacion(null);
-    };
+    }, []);
 
-    const eliminarSolicitud = async (id) => {
+    const eliminarSolicitud = useCallback(async (id) => {
         Alert.alert(
             'Eliminar solicitud',
             '¿Está seguro de que desea eliminar esta solicitud?',
@@ -143,15 +176,76 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
                 },
             ]
         );
-    };
+    }, [db, cargarSolicitudes]);
 
-    const cancelarEdicion = () => {
+    const cancelarEdicion = useCallback(() => {
         setAsunto('');
         setDescripcion('');
         setImage(null);
         setUbicacion(null);
         setEditandoId(null);
-    };
+    }, []);
+
+    const limpiarTodasSolicitudes = useCallback(async () => {
+        Alert.alert(
+            'Limpiar todas las solicitudes',
+            '¿Está seguro de que desea eliminar TODAS las solicitudes?',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Eliminar todo',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await db.runAsync('DELETE FROM solicitudes');
+                            cargarSolicitudes();
+                            Alert.alert('Limpiado', 'Todas las solicitudes fueron eliminadas.');
+                        } catch (error) {
+                            console.error('Error al limpiar solicitudes:', error);
+                            Alert.alert('Error', 'No se pudo limpiar las solicitudes.');
+                        }
+                    },
+                },
+            ]
+        );
+    }, [db, cargarSolicitudes]);
+
+    const generarDatosPrueba = useCallback(async () => {
+        if (!db) {
+            Alert.alert('Error', 'La base de datos no está inicializada.');
+            return;
+        }
+
+        try {
+            const tipos = ['Remodelación', 'Diseño', 'Construcción', 'Renovación', 'Instalación', 'Ampliación', 'Reforma'];
+            const espacios = ['cocina', 'sala', 'baño', 'terraza', 'garaje', 'jardín', 'fachada', 'dormitorio', 'oficina', 'quincho'];
+            const detalles = ['materiales de alta calidad', 'iluminación natural', 'ventilación cruzada', 'espacios integrados', 'diseño moderno', 'acabados premium', 'tecnología smart home', 'sustentabilidad', 'eficiencia energética', 'confort térmico'];
+
+            let insertados = 0;
+            for (let i = 0; i < 100; i++) {
+                const tipo = tipos[Math.floor(Math.random() * tipos.length)];
+                const espacio = espacios[Math.floor(Math.random() * espacios.length)];
+                const detalle = detalles[Math.floor(Math.random() * detalles.length)];
+
+                const asunto = `${tipo} de ${espacio} #${i + 1}`;
+                const descripcion = `Proyecto de ${tipo.toLowerCase()} en ${espacio} con ${detalle}. Incluye planificación detallada y ejecución profesional.`;
+
+                await db.runAsync(
+                    'INSERT INTO solicitudes (asunto, descripcion, sincronizado, estado) VALUES (?, ?, 0, ?)',
+                    asunto,
+                    descripcion,
+                    Math.random() > 0.5 ? 'pendiente' : 'resuelta'
+                );
+                insertados++;
+            }
+
+            await cargarSolicitudes();
+            Alert.alert('Datos generados', `Se insertaron ${insertados} solicitudes de prueba.`);
+        } catch (error) {
+            console.error('Error al generar datos de prueba:', error);
+            Alert.alert('Error', 'No se pudieron generar los datos de prueba.');
+        }
+    }, [db, cargarSolicitudes]);
 
     const seleccionarImagen = async () => {
         try {
@@ -245,16 +339,13 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
         }
     };
 
+    const renderCabecera = useCallback(() => (
+        <>
+            <Titulo texto="Solicitudes" subtitulo="Registra y organiza tus proyectos de arquitectura" />
 
+            <MemoResumenSolicitudes />
 
-    return (
-        <View style={styles.container}>
-            <ScrollView contentContainerStyle={styles.contenido}>
-                <Titulo texto="Solicitudes" subtitulo="Registra y organiza tus proyectos de arquitectura" />
-
-                <ResumenSolicitudes />
-
-                <View style={styles.seccionFormulario}>
+            <View style={styles.seccionFormulario}>
                 <Text style={styles.tituloLista}>{editandoId ? 'Editar solicitud' : 'Nueva solicitud'}</Text>
 
                 <Text style={styles.etiqueta}>Asunto del proyecto</Text>
@@ -322,81 +413,84 @@ export default function SolicitudesScreen({ cambiarPantalla }) {
                         </Pressable>
                     )}
                 </View>
-                </View>
+            </View>
 
-                <View style={styles.separador} />
+            <View style={styles.separador} />
 
-                <Text style={styles.notaSync}>Pendientes de sincronización en este dispositivo: {pendientes}</Text>
+            <Text style={styles.notaSync}>Pendientes de sincronización en este dispositivo: {pendientes}</Text>
 
-                <Text style={styles.tituloLista}>Solicitudes guardadas</Text>
+            <Text style={styles.tituloLista}>Solicitudes guardadas</Text>
+            <View style={styles.filaBotonesDatos}>
+                <Pressable style={styles.botonGenerarDatos} onPress={generarDatosPrueba}>
+                    <Text style={styles.textoBotonGenerarDatos}>Generar 100 datos</Text>
+                </Pressable>
+                <Pressable style={styles.botonLimpiarDatos} onPress={limpiarTodasSolicitudes}>
+                    <Text style={styles.textoBotonLimpiarDatos}>Limpiar todo</Text>
+                </Pressable>
+            </View>
 
-                {solicitudes.length === 0 ? (
-                    <Text style={styles.textoVacio}>No hay solicitudes guardadas</Text>
-                ) : (
-                    <ListaSolicitudes solicitudes={solicitudes} editarSolicitud={editarSolicitud} eliminarSolicitud={eliminarSolicitud} resolverSolicitud={resolver} />
-                )}
+            <View style={styles.separador} />
+            <View style={styles.tarjetaConsultaApi}>
+                <Text style={styles.tituloLista}>Publicaciones de una API pública</Text>
+                <Text style={styles.descripcionSolicitud}>
+                    Ejemplo de consulta externa con estados de carga, actualización y manejo de errores.
+                </Text>
+                <Pressable
+                    accessibilityRole="button"
+                    style={styles.botonAbrirApi}
+                    onPress={() => cambiarPantalla('publicacionesApi')}
+                >
+                    <Text style={styles.textoBotonAbrirApi}>Ver publicaciones</Text>
+                </Pressable>
+            </View>
 
-                <View style={styles.separador} />
-                <View style={styles.tarjetaConsultaApi}>
-                    <Text style={styles.tituloLista}>Publicaciones de una API pública</Text>
-                    <Text style={styles.descripcionSolicitud}>
-                        Ejemplo de consulta externa con estados de carga, actualización y manejo de errores.
-                    </Text>
-                    <Pressable
-                        accessibilityRole="button"
-                        style={styles.botonAbrirApi}
-                        onPress={() => cambiarPantalla('publicacionesApi')}
-                    >
-                        <Text style={styles.textoBotonAbrirApi}>Ver publicaciones</Text>
-                    </Pressable>
-                </View>
+            <View style={[styles.tarjetaConsultaApi, styles.tarjetaServidor]}>
+                <Text style={styles.tituloLista}>Solicitudes del servidor</Text>
+                <Text style={styles.descripcionSolicitud}>Consulta los registros servidos por la API de Laravel.</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    style={styles.botonAbrirApi}
+                    onPress={() => cambiarPantalla('solicitudesApi')}
+                >
+                    <Text style={styles.textoBotonAbrirApi}>Abrir consulta de la API</Text>
+                </Pressable>
+            </View>
+        </>
+    ), [asunto, descripcion, image, ubicacion, consultandoUbicacion, editandoId, pendientes, guardarSolicitud, cancelarEdicion, tomarFoto, seleccionarImagen, obtenerUbicacion, generarDatosPrueba, limpiarTodasSolicitudes, cambiarPantalla]);
 
-                <View style={[styles.tarjetaConsultaApi, styles.tarjetaServidor]}>
-                    <Text style={styles.tituloLista}>Solicitudes del servidor</Text>
-                    <Text style={styles.descripcionSolicitud}>Consulta los registros servidos por la API de Laravel.</Text>
-                    <Pressable
-                        accessibilityRole="button"
-                        style={styles.botonAbrirApi}
-                        onPress={() => cambiarPantalla('solicitudesApi')}
-                    >
-                        <Text style={styles.textoBotonAbrirApi}>Abrir consulta de la API</Text>
-                    </Pressable>
-                </View>
-            </ScrollView>
+    const renderItem = useCallback(({ item }) => (
+        <MemoItemSolicitud
+            solicitud={item}
+            onEditar={editarSolicitud}
+            onEliminar={eliminarSolicitud}
+            onResolver={resolver}
+        />
+    ), [editarSolicitud, eliminarSolicitud, resolver]);
+
+    const keyExtractor = useCallback((item) => String(item.id), []);
+
+    return (
+        <View style={styles.container}>
+            <FlatList
+                data={solicitudes}
+                keyExtractor={keyExtractor}
+                renderItem={renderItem}
+                ItemSeparatorComponent={() => <View style={styles.separadorLista} />}
+                ListHeaderComponent={renderCabecera}
+                ListEmptyComponent={
+                    <View style={styles.contenedorVacio}>
+                        <Text style={styles.textoVacio}>No hay solicitudes guardadas</Text>
+                    </View>
+                }
+                removeClippedSubviews
+                initialNumToRender={10}
+                maxToRenderPerBatch={5}
+                windowSize={10}
+                contentContainerStyle={styles.contenidoLista}
+            />
             <MenuInferior cambiarPantalla={cambiarPantalla} />
         </View>
     );
-}
-
-function ResumenSolicitudes() {
-    const { solicitudes } = useSolicitudes();
-    const pendientes = solicitudes.filter((solicitud) => solicitud.pendiente).length;
-    return (
-        <View style={styles.resumen}>
-            <View><Text style={styles.resumenLabel}>TOTAL REGISTRADAS</Text><Text style={styles.resumenTotal}>{solicitudes.length}</Text></View>
-            <View style={styles.resumenDivider} />
-            <View><Text style={styles.resumenLabel}>POR RESOLVER</Text><Text style={styles.resumenPendientes}>{pendientes}</Text></View>
-        </View>
-    );
-}
-
-function ListaSolicitudes({ solicitudes, editarSolicitud, eliminarSolicitud, resolverSolicitud }) {
-    return solicitudes.map((solicitud) => (
-        <View key={solicitud.id} style={styles.tarjetaSolicitud}>
-            <View style={styles.encabezadoTarjeta}>
-                <Text style={styles.asuntoSolicitud}>{solicitud.asunto}</Text>
-                <View style={[styles.badgeSincronizado, solicitud.pendiente ? styles.badgePendiente : styles.badgeResuelta]}>
-                    <Text style={[styles.textoBadge, solicitud.pendiente ? styles.textoPendiente : styles.textoResuelta]}>{solicitud.pendiente ? 'Por resolver' : 'Resuelta'}</Text>
-                </View>
-            </View>
-            <Text style={styles.descripcionSolicitud}>{solicitud.descripcion}</Text>
-            <View style={styles.filaBotonesTarjeta}>
-                {solicitud.pendiente && <Pressable style={[styles.botonTarjeta, styles.botonResolver]} onPress={() => resolverSolicitud(solicitud)}><Text style={styles.textoBotonTarjeta}>Resolver</Text></Pressable>}
-                <Pressable style={styles.botonTarjeta} onPress={() => editarSolicitud(solicitud)}><Text style={styles.textoBotonTarjeta}>Editar</Text></Pressable>
-                <Pressable style={[styles.botonTarjeta, styles.botonEliminar]} onPress={() => eliminarSolicitud(solicitud.id)}><Text style={styles.textoBotonTarjeta}>Eliminar</Text></Pressable>
-            </View>
-        </View>
-    ));
 }
 
 const styles = StyleSheet.create({
@@ -406,8 +500,17 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 54,
     },
-    contenido: {
+    contenidoLista: {
         paddingBottom: 100,
+    },
+    separadorLista: {
+        height: 1,
+        backgroundColor: '#DCE4DE',
+        marginVertical: 8,
+    },
+    contenedorVacio: {
+        alignItems: 'center',
+        marginTop: 40,
     },
     etiqueta: {
         color: '#34443D', fontWeight: '700', marginBottom: 7, fontSize: 13,
@@ -589,4 +692,33 @@ const styles = StyleSheet.create({
     resumenDivider: { width: 1, height: 42, backgroundColor: '#557565' },
     seccionFormulario: { backgroundColor: '#FFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E3E9E4', marginBottom: 10 },
     notaSync: { color: '#718078', fontSize: 12, marginBottom: 16, textAlign: 'center' },
+    botonGenerarDatos: {
+        backgroundColor: '#E74C3C',
+        borderRadius: 10,
+        padding: 12,
+        alignItems: 'center',
+        flex: 1,
+        marginRight: 8,
+    },
+    textoBotonGenerarDatos: {
+        color: '#FFF',
+        fontWeight: 'bold',
+        fontSize: 14,
+    },
+    filaBotonesDatos: {
+        flexDirection: 'row',
+        marginBottom: 16,
+    },
+    botonLimpiarDatos: {
+        backgroundColor: '#95A5A6',
+        borderRadius: 10,
+        padding: 12,
+        alignItems: 'center',
+        flex: 1,
+    },
+    textoBotonLimpiarDatos: {
+        color: '#FFF',
+        fontWeight: 'bold',
+        fontSize: 14,
+    },
 });
